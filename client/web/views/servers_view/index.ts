@@ -115,6 +115,9 @@ export class ServerList extends LitElement {
         margin-bottom: 34px;
         width: 192px;
       }
+      .refresh-keys {
+        margin: 16px auto;
+      }
     `,
   ];
 
@@ -129,6 +132,12 @@ export class ServerList extends LitElement {
   private requestPromptAddServer() {
     this.dispatchEvent(
       new CustomEvent('add-server', {bubbles: true, composed: true})
+    );
+  }
+
+  private requestRefreshKeys() {
+    this.dispatchEvent(
+      new CustomEvent('refresh-keys', {bubbles: true, composed: true})
     );
   }
 
@@ -175,6 +184,9 @@ export class ServerList extends LitElement {
             </button>
           </header>
           <footer>${this.zeroStateContent}</footer>
+          <mwc-button class="refresh-keys" @click=${this.requestRefreshKeys}>
+            ${this.localize('server-get-keys')}
+          </mwc-button>
         </section>
       `;
     } else {
@@ -184,6 +196,9 @@ export class ServerList extends LitElement {
           .servers=${this.servers}
           .localize=${this.localize}
         ></server-list>
+        <mwc-button class="refresh-keys" @click=${this.requestRefreshKeys}>
+          ${this.localize('server-get-keys')}
+        </mwc-button>
       `;
     }
   }

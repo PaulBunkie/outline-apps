@@ -139,16 +139,12 @@ class OutlineServerRepository implements ServerRepository {
     return this.serverById.get(serverId)?.server;
   }
 
-  async add(accessKey: string): Promise<void> {
+  async add(accessKey: string, name?: string): Promise<void> {
     const alreadyAddedServer = this.serverFromAccessKey(accessKey);
     if (alreadyAddedServer) {
       throw new errors.ServerAlreadyAdded(alreadyAddedServer);
     }
-    const server = await this.internalCreateServer(
-      uuidv4(),
-      accessKey,
-      undefined
-    );
+    const server = await this.internalCreateServer(uuidv4(), accessKey, name);
 
     this.storeServers();
     this.eventQueue.enqueue(new events.ServerAdded(server));

@@ -19,6 +19,8 @@ Install these pre-requisites:
   export JAVA_HOME=$(/usr/libexec/java_home -v 17.0)
   ```
 
+- The Go version in the repository-root `go.mod` (`go 1.25.0` in this checkout) and Task (the repository's Go tool dependency manager). On Windows, also install Git for Windows (Git Bash); the Android configuration helper is a Bash script.
+
 - [Gradle 8.14.2+](https://gradle.org/install/). On macOS: `brew install gradle`.
 
 Then we need to install and configure the Android components. You can follow the [Cordova Android Platform Guide](https://cordova.apache.org/docs/en/latest/guide/platforms/android/index.html), which uses Android Studio to configure the environment. You need an Android Studio compatible with the Android Gradle Plugin 8.10.1 (see [build.gradle](client/src/cordova/android/OutlineAndroidLib/build.gradle)) we use ([compatibility table](https://developer.android.com/studio/releases#android_gradle_plugin_and_android_studio_compatibility)).
@@ -98,6 +100,33 @@ We also support passing a `--verbose` option on cordova android:
 ```
 
 Make sure to rebuild after modifying platform dependent files!
+
+### Windows PowerShell
+
+The Android SDK is the directory containing `platform-tools`, `platforms`, and `ndk`. Android Studio may install it under `%LOCALAPPDATA%\Android\Sdk`; it is not necessarily under the Android Studio installation directory. Set the paths for your machine before building:
+
+```powershell
+$env:ANDROID_HOME = 'C:\Users\<you>\AppData\Local\Android\Sdk'
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$env:JAVA_HOME = 'C:\Path\To\JDK-17'
+$env:PATH = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:PATH"
+```
+
+The SDK must contain the API/build tools required by the table above and the NDK version pinned in `client/src/cordova/plugin/android/build-extras.gradle`. Install missing packages with `sdkmanager`. Go and Task must be on `PATH`; use the Go version required by the repository-root `go.mod` (Go 1.27 removed the `gotypesalias` compatibility setting currently used by the Go binding task). Git Bash must be installed. The stock `npm run action client/src/cordova/build android` currently invokes `configure_android.sh` as if it were a Windows executable, so on Windows use the helper script instead. From the repository root, after installing the Android Cordova platform once:
+
+```powershell
+$env:PATH = 'E:\Android\go\bin;C:\Program Files\Git\usr\bin;' + $env:PATH
+npm run action client/src/cordova/setup android
+& '.\client\src\cordova\android\build-windows.ps1' -AndroidSdk $env:ANDROID_HOME -JdkHome $env:JAVA_HOME
+```
+
+The helper builds the web assets, runs the Android configuration script through Git Bash, regenerates the `tun2socks.aar` into the ignored `output/client/android` Maven repository, and runs Gradle with the `OutlineAndroidLib` composite build. To install and launch on a connected device (replace the serial as needed):
+
+```powershell
+& '.\client\src\cordova\android\build-windows.ps1' -AndroidSdk $env:ANDROID_HOME -JdkHome $env:JAVA_HOME -Install -Device 'emulator-5554'
+```
+
+On the machine used to verify this Windows flow, the SDK is `E:\Android\SDK` (not `E:\Android`), JDK 17 is `C:\Program Files\Eclipse Adoptium\jdk-17.0.16.8-hotspot`, Go 1.25.0 is installed under `E:\Android\go`, and Git for Windows under `C:\Program Files\Git`. The script defaults match those locations; pass parameters to override them. Generated `.env`, AAR, POM, and Go binaries live in the ignored `output/client` directory and should not be committed. Do not commit the generated `client/platforms` tree or APK either.
 
 > 💡 NOTE: If this command ever gives you unexpected Cordova errors, try runnning `npm run reset` first.
 

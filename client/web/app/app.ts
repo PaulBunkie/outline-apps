@@ -17,6 +17,7 @@ import {OperationTimedOut} from '@outline/infrastructure/timeout_promise';
 
 import {Clipboard} from './clipboard';
 import {EnvironmentVariables} from './environment';
+import {fetchKeysFromFeed} from './key_feed';
 import * as config from './outline_server_repository/config';
 import {Settings, SettingsKey, Appearance} from './settings';
 import {Updater} from './updater';
@@ -135,10 +136,12 @@ export class App {
       'add-server',
       this.requestPromptAddServer.bind(this)
     );
-    this.rootEl.addEventListener(
-      'ShowAddServerDialog',
-      this.showAddServerDialog.bind(this)
-    );
+    this.rootEl.$.serversView.addEventListener('refresh-keys', (): void => {
+      void this.refreshKeysFromFeed();
+    });
+    this.rootEl.addEventListener('ShowAddServerDialog', (): void => {
+      void this.refreshKeysFromFeed();
+    });
     this.rootEl.addEventListener(
       'ShowNavigation',
       this.showNavigation.bind(this)
@@ -444,6 +447,37 @@ export class App {
 
   private requestPromptAddServer() {
     void this.pullClipboardText();
+  }
+
+  private async refreshKeysFromFeed() {
+    try {
+      const keys = await fetchKeysFromFeed();
+      // Validate the entire response before making any changes to the saved server list.
+      for (const item of keys) {
+        await config.parseAccessKey(item.key);
+      }
+
+      let added = 0;
+      for (const item of keys) {
+        try {
+          await this.serverRepo.add(item.key, item.name);
+          added++;
+        } catch (error) {
+          if (!(error instanceof errors.ServerAlreadyAdded)) throw error;
+          this.serverRepo.rename(error.server.id, item.name);
+        }
+      }
+      this.rootEl.showToast(
+        this.localize('server-get-keys-success', 'count', String(added)),
+        5000
+      );
+    } catch (error) {
+      console.error('Failed to refresh keys from feed.', error);
+      this.rootEl.showToast(
+        this.localize('server-get-keys-error', 'message', error.message),
+        10000
+      );
+    }
   }
 
   // Caches an ignored server access key so we don't prompt the user to add it again.
